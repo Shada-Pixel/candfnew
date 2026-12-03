@@ -380,8 +380,18 @@ class ReportController extends Controller
                 ->addColumn('agent_name', function ($row) {
                     return $row->agent ? $row->agent->name : 'N/A';
                 })
+                ->filterColumn('agent_name', function ($query, $keyword) {
+                    $query->whereHas('agent', function ($q) use ($keyword) {
+                        $q->where('name', 'like', "%{$keyword}%");
+                    });
+                })
                 ->addColumn('agent_ain', function ($row) {
                     return $row->agent ? $row->agent->ain_no : 'N/A';
+                })
+                ->filterColumn('agent_ain', function ($query, $keyword) {
+                    $query->whereHas('agent', function ($q) use ($keyword) {
+                        $q->where('ain_no', 'like', "%{$keyword}%");
+                    });
                 })
                 ->editColumn('date', function ($row) {
                     return $row->date ? date('d-M-Y', strtotime($row->date)) : 'N/A';

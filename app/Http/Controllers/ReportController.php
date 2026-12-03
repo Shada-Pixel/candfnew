@@ -372,20 +372,24 @@ class ReportController extends Controller
                 ->whereDate('updated_at', $targetDate);
 
             return DataTables::of($query)
+                ->order(function ($query) {
+                    $query->orderBy('updated_at', 'asc')
+                        ->orderBy('id', 'asc');
+                })
                 ->addIndexColumn()
-                ->addColumn('agent_name', function($row) {
+                ->addColumn('agent_name', function ($row) {
                     return $row->agent ? $row->agent->name : 'N/A';
                 })
-                ->addColumn('agent_ain', function($row) {
+                ->addColumn('agent_ain', function ($row) {
                     return $row->agent ? $row->agent->ain_no : 'N/A';
                 })
-                ->editColumn('date', function($row) {
+                ->editColumn('date', function ($row) {
                     return $row->date ? date('d-M-Y', strtotime($row->date)) : 'N/A';
                 })
-                ->editColumn('fees', function($row) {
+                ->editColumn('fees', function ($row) {
                     return '৳' . number_format($row->fees, 2);
                 })
-                ->editColumn('type', function($row) {
+                ->editColumn('type', function ($row) {
                     return '<span class="px-2 py-1 text-xs font-semibold rounded-full ' .
                         ($row->type === 'IM' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800') .
                         '">' . $row->type . '</span>';

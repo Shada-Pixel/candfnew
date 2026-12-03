@@ -29,64 +29,70 @@
         @unlessrole('checker|payunpay')
 
             <div class="card w-full print:hidden">
-
                 <div class="p-6">
 
-                    <form
-                        action="{{ route('customfiles.store') }}"
+                    <form action="{{ route('customfiles.store') }}"
                         method="POST"
                         enctype="multipart/form-data"
-                        class="flex items-center gap-4"
-                    >
+                        class="flex items-center gap-4">
 
                         @csrf
 
-                        <input
-                            type="file"
-                            name="excel_file"
-                            accept=".xlsx,.xls"
-                            class="block w-full text-sm text-gray-500
-                                   file:mr-4 file:py-2 file:px-4
-                                   file:rounded-md file:border-0
-                                   file:text-sm file:font-semibold
-                                   file:bg-blue-50 file:text-blue-700
-                                   hover:file:bg-blue-100"
-                            required
-                        >
+                        {{-- Import Date --}}
+                        <div class="w-1/4">
+                            <label for="import_date" class="block text-sm font-medium text-gray-700 mb-1">
+                                Date
+                            </label>
 
-                        <button
-                            type="submit"
-                            class="block text-center px-4 py-2
-                                   bg-gradient-to-r from-violet-400 to-purple-300
-                                   rounded-md shadow-md hover:shadow-lg
-                                   hover:scale-105 duration-150 transition-all
-                                   font-bold text-lg text-white"
-                        >
-                            Import
-                        </button>
+                            <input
+                                type="date"
+                                name="import_date"
+                                id="import_date"
+                                value="{{ old('import_date', date('Y-m-d')) }}"
+                                class="block w-full rounded-md border-gray-300 shadow-sm"
+                                required
+                            >
+                        </div>
+
+                        {{-- Excel File --}}
+                        <div class="flex-1">
+                            <label for="excel_file" class="block text-sm font-medium text-gray-700 mb-1">
+                                Excel File
+                            </label>
+
+                            <input
+                                type="file"
+                                name="excel_file"
+                                id="excel_file"
+                                accept=".xlsx,.xls"
+                                class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                                required
+                            >
+                        </div>
+
+                        <div class="pt-6">
+                            <button
+                                type="submit"
+                                class="block text-center px-4 py-2 bg-gradient-to-r from-violet-400 to-purple-300 rounded-md shadow-md hover:shadow-lg hover:scale-105 duration-150 transition-all font-bold text-lg text-white">
+                                Import
+                            </button>
+                        </div>
 
                     </form>
 
-
                     @if(session('success'))
-
                         <div class="mt-4 p-4 text-sm text-green-700 bg-green-100 rounded-lg">
                             {{ session('success') }}
                         </div>
-
                     @endif
 
-
                     @if(session('error'))
-
                         <div class="mt-4 p-4 text-sm text-red-700 bg-red-100 rounded-lg">
                             {{ session('error') }}
                         </div>
-
                     @endif
 
                 </div>
-
             </div>
 
         @endunlessrole

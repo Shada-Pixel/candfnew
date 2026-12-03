@@ -224,116 +224,49 @@ class CustomFileController extends Controller
         ));
     }
 
+  
     /**
-     * Store a newly created resource in storage.
+     * Import Excel file or create a custom file manually.
      */
-    public function storeold(StoreCustomFileRequest $request)
-    {
-        try {
-            if ($request->hasFile('excel_file')) {
-                $file = $request->file('excel_file');
-
-                // Use Laravel Excel to import the file
-                $data = Excel::toArray([], $file);
-
-                // Process each row from the first sheet
-                foreach ($data[0] as $index => $row) {
-                    // Skip header row
-                    if ($index === 0) continue;
-
-                    // Only process non-empty rows
-                    if (!empty(array_filter($row))) {
-                        // Set fees based on type (IM/EX)
-                        $type = trim(strtoupper($row[5] ?? '')); // Convert to uppercase and trim
-                        $fees = $type === 'IM' ? 600 : ($type === 'EX' ? 500 : null);
-
-                        // Search for matching agent by name
-                        $agentain = trim($row[2] ?? '');
-                        $agent = null;
-                        if ($agentain) {
-                            $agent = Agent::where('ain_no', 'LIKE', '%' . $agentain . '%')
-                                        ->first();
-                        }
-                        // Setting the date
-                        $date = $row[4] ?? null;
-                        if ($date) {
-                            $date = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($date);
-                            $date = $date->format('Y-m-d');
-                        }
-
-                        CustomFile::create([
-                            'name' => $row[1] ?? null,
-                            'be_number' => $row[3] ?? null,
-                            'fees' => $fees, // Use calculated fees
-                            'type' => $type,
-                            'status' => 'Unpaid',
-                            'date' => $date,
-                            'agent_id' => $agent ? $agent->id : null,
-                            'year' => date('Y')
-                        ]);
-                    }
-                }
-                return redirect()->route('customfiles.index')->with('success', 'Data imported successfully.');
-            } else {
-                // Manual Entry
-                $type = $request->type;
-                if($request->fees){
-                    $fees = $request->fees;
-                }else{
-                    $fees = $type === 'IM' ? 600 : ($type === 'EX' ? 500 : null);
-                }
-
-                $agent = null;
-                if ($request->agentain) {
-                    $agent = Agent::where('name', $request->agentain)->first();
-                }
-
-                $date = $request->date;
-                if ($date) {
-                    $date = \Carbon\Carbon::createFromFormat('d/m/Y', $date)->format('Y-m-d');
-                }
-
-                CustomFile::create([
-                    'name' => $agent->name,
-                    'be_number' => $request->be_number,
-                    'fees' => $fees,
-                    'type' => $type,
-                    'status' => 'Unpaid',
-                    'date' => $date,
-                    'year' => $request->year ?? date('Y'),
-                    'agent_id' => $agent ? $agent->id : null
-                ]);
-
-                if($request->year){
-                    return redirect()->route('customfiles.create')->with('success', 'Custom file created successfully.');
-                }
-
-                return redirect()->route('customfiles.index')->with('success', 'Custom file created successfully.');
-            }
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error processing request: ' . $e->getMessage());
-        }
-    }
-
     public function store(StoreCustomFileRequest $request)
     {
         try {
+            // Excel Import
             if ($request->hasFile('excel_file')) {
+
+                $validated = $request->validated();
+
+                $importDate = $validated['import_date'];
+
                 $data = Excel::toArray([], $request->file('excel_file'));
 
-                \DB::transaction(function () use ($data) {
-                    foreach ($data[0] as $index => $row) {
-                        // Skip header row
-                        if ($index === 0) continue;
+                \DB::transaction(function () use ($data, $importDate) {
 
-                        // Only process non-empty rows
-                        if (empty(array_filter($row))) continue;
+                    foreach ($data[0] as $index => $row) {
+
+                        // Skip header row
+                        if ($index === 0) {
+                            continue;
+                        }
+
+                        // Skip empty rows
+                        if (empty(array_filter($row))) {
+                            continue;
+                        }
 
                         $type = trim(strtoupper($row[5] ?? ''));
-                        $fees = $type === 'IM' ? 600 : ($type === 'EX' ? 500 : null);
+
+                        $fees = match ($type) {
+                            'IM' => 600,
+                            'EX' => 500,
+                            default => null,
+                        };
 
                         $agentain = trim((string) ($row[2] ?? ''));
-                        $agent = $agentain ? Agent::where('ain_no', $agentain)->first() : null;
+
+                        $agent = $agentain
+                            ? Agent::where('ain_no', $agentain)->first()
+                            : null;
 
                         CustomFile::create([
                             'name'      => $row[1] ?? null,
@@ -341,21 +274,30 @@ class CustomFileController extends Controller
                             'fees'      => $fees,
                             'type'      => $type,
                             'status'    => 'Unpaid',
-                            'date'      => $this->parseDate($row[4] ?? null, $index + 1),
+                            'date'      => $importDate,
                             'agent_id'  => $agent?->id,
-                            'year'      => date('Y'),
+                            'year'      => date('Y', strtotime($importDate)),
                         ]);
                     }
                 });
 
-                return redirect()->route('customfiles.index')->with('success', 'Data imported successfully.');
+                return redirect()
+                    ->route('customfiles.index')
+                    ->with('success', 'Data imported successfully.');
             }
 
             // Manual Entry
-            $type = $request->type;
-            $fees = $request->fees ?: ($type === 'IM' ? 600 : ($type === 'EX' ? 500 : null));
+            $type = strtoupper($request->type);
 
-            $agent = $request->agentain ? Agent::where('name', $request->agentain)->first() : null;
+            $fees = $request->fees ?: match ($type) {
+                'IM' => 600,
+                'EX' => 500,
+                default => null,
+            };
+
+            $agent = $request->agentain
+                ? Agent::where('name', $request->agentain)->first()
+                : null;
 
             CustomFile::create([
                 'name'      => $agent?->name ?? $request->agentain,
@@ -363,20 +305,37 @@ class CustomFileController extends Controller
                 'fees'      => $fees,
                 'type'      => $type,
                 'status'    => 'Unpaid',
-                'date'      => $this->parseDate($request->date),
+                'date'      => \Carbon\Carbon::createFromFormat(
+                    'd/m/Y',
+                    $request->date
+                )->format('Y-m-d'),
                 'year'      => $request->year ?? date('Y'),
                 'agent_id'  => $agent?->id,
             ]);
 
             if ($request->year) {
-                return redirect()->route('customfiles.create')->with('success', 'Custom file created successfully.');
+                return redirect()
+                    ->route('customfiles.create')
+                    ->with('success', 'Custom file created successfully.');
             }
 
-            return redirect()->route('customfiles.index')->with('success', 'Custom file created successfully.');
-        } catch (\Throwable $e) { // Throwable also catches TypeError
-            return redirect()->back()->with('error', 'Error processing request: ' . $e->getMessage());
+            return redirect()
+                ->route('customfiles.index')
+                ->with('success', 'Custom file created successfully.');
+
+        } catch (\Throwable $e) {
+
+            \Log::error('Custom file processing failed', [
+                'message' => $e->getMessage(),
+            ]);
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Error processing request: ' . $e->getMessage());
         }
     }
+
 
     /**
      * Accepts a real Excel serial number OR a text date like 24/11/2026.

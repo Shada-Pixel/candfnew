@@ -19,6 +19,7 @@ class StoreCustomFileRequest extends FormRequest
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
+
     public function rules(): array
     {
         return [
@@ -28,14 +29,21 @@ class StoreCustomFileRequest extends FormRequest
                 'mimes:xlsx,xls',
                 'max:5120',
             ],
-            'name' => 'string|nullable',
+
+            // Required when importing an Excel file
+            'import_date' => 'required_with:excel_file|date',
+
+            // Manual entry fields
+            'name' => 'nullable|string',
             'be_number' => 'required_without:excel_file|string|nullable',
             'type' => 'required_without:excel_file|in:IM,EX|nullable',
             'date' => 'required_without:excel_file|date_format:d/m/Y|nullable',
+
             'agentain' => 'nullable|string',
             'year' => 'nullable|string',
         ];
     }
+
 
     /**
      * Get the validation messages that apply to the request.
